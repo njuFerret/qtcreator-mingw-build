@@ -189,7 +189,7 @@ def main():
         "qtcreator-ref": qtcreator_ref,
         "qtcreator-version": version,
         "release-tag": f"qtc-{version}",
-        "asset-name": f"{qt}_llvm-{llvm}_{mingw}_openssl-{openssl}.7z",
+        "asset-name": f"qtc_{version}_{qt}_llvm-{llvm}_{mingw}_openssl-{openssl}.7z",
         "install-prefix": prefix,
         "qt-install-dir": f"{qt_root}\\qt",
         "qtcreator-install-dir": f"{qt_root}\\qtcreator",
