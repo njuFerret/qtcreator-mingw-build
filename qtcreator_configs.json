@@ -1,7 +1,7 @@
 {
   // 当前使用的配置名，必须是 configs 中的某个键。
   // 推送 tag qtc-<ver> 触发、或手动触发未填写 config 时使用该配置。
-  "active": "qt-6.8.4",
+  "active": "qt-6.8.6",
 
   // 手动触发（workflow_dispatch）未填写 qtcreator_ref 时使用的 Qt Creator 源码 ref。
   // 推送 tag qtc-<ver> 时以 tag 中的版本为准（checkout v<ver>），忽略此字段。
@@ -13,10 +13,10 @@
   // 注意：所有版本号与路径都写成字符串（带引号），避免数字被解析为数值；
   //       Windows 路径中的反斜杠需写成 \\。
   "configs": {
-    "qt-6.8.4": {
-      // Qt 6.8.4 预编译包来自 njuFerret/qt6_mingw_build 的 qt-v6.8.4 release；
+    "qt-6.8.6": {
+      // Qt 6.8.6 预编译包来自 njuFerret/qt6_mingw_build 的 qt-v6.8.6 release；
       // 需使用 MinGW 13.1.0_fix2 与 libclang 19.1.5
-      "qt": "6.8.4",
+      "qt": "6.8.6",
       "mingw": "MinGW-x86_64-13.1.0-release-posix-seh-ucrt-rt_v11-rev1_fix2",
       "llvm": "19.1.5",
       "openssl": "3.6.3",
