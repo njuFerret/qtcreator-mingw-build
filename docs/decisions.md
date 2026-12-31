@@ -33,6 +33,6 @@
 | D15 | 资产名中 MinGW 字符串直接使用配置 `mingw` 字段原文 | 资产名与下载源文件名同源，避免维护两套 MinGW 命名 | 另设 `mingw_name` 输出 `MinGW-w64-...` 格式 |
 | D16 | 构建目录 `${{ runner.temp }}\build`；runner 上 `choco install ninja -y`，cmake/python/perl/7z 用 `windows-2022` 自带；PATH 顺序 `MinGW\bin` → `libclang\bin` → `Qt\bin` → 系统 | 不污染 `D:\Dev` 安装前缀；沿用 bat 的工具链顺序（MinGW 必须最先） | 构建目录放 `D:\Dev` |
 | D17 | 工程内附中文 `README.md`（配置字段、tag 触发示例、手动触发、本地复现） | 便于后续维护 | 无文档 |
-| D18 | **修正 D4/D15**：发布资产名增加 `qtc_<qtcreator_ver>` 前缀，完整规则为 `qtc_<qtcreator_ver>_<qt>_llvm-<llvm>_<mingw>_openssl-<openssl>.7z`（如 `qtc_20.0.1_6.8.4_llvm-19.1.5_MinGW-x86_64-13.1.0-release-posix-seh-ucrt-rt_v11-rev1_fix2_openssl-3.6.3.7z`） | 同一 Qt 工具链可对应多个 Qt Creator 版本，资产名需自描述 Qt Creator 版本 | 保持旧命名、不含 Qt Creator 版本 |
+| D18 | **修正 D4/D15**：发布资产名末尾追加 `_qtc_<qtcreator_ver>`，完整规则为 `<qt>_llvm-<llvm>_<mingw>_openssl-<openssl>_qtc_<qtcreator_ver>.7z`（如 `6.8.4_llvm-19.1.5_MinGW-x86_64-13.1.0-release-posix-seh-ucrt-rt_v11-rev1_fix2_openssl-3.6.3_qtc_20.0.1.7z`） | 同一 Qt 工具链可对应多个 Qt Creator 版本，资产名需自描述 Qt Creator 版本；用户指定置于末尾 | 保持旧命名、不含 Qt Creator 版本；`qtc_` 前缀 |
 
 
