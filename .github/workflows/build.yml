@@ -1,0 +1,344 @@
+name: build Qt Creator (MinGW)
+
+permissions:
+  contents: write
+
+on:
+  push:
+    tags:
+      - 'qtc-*'
+  workflow_dispatch:
+    inputs:
+      config:
+        description: '配置键（留空使用 qtcreator_configs.json 的 active）'
+        required: false
+        default: ''
+        type: string
+      qtcreator_ref:
+        description: 'Qt Creator tag/分支/commit（留空=json 默认；latest=最新稳定 tag）'
+        required: false
+        default: ''
+        type: string
+      force:
+        description: '忽略已存在的 release 资产，强制重新构建'
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  versions_config:
+    name: Config libraries and build
+    runs-on: ubuntu-latest
+    outputs:
+      config-key: ${{ steps.cfg.outputs.config-key }}
+      qt: ${{ steps.cfg.outputs.qt }}
+      mingw: ${{ steps.cfg.outputs.mingw }}
+      llvm: ${{ steps.cfg.outputs.llvm }}
+      openssl: ${{ steps.cfg.outputs.openssl }}
+      qtcreator-ref: ${{ steps.cfg.outputs.qtcreator-ref }}
+      qtcreator-version: ${{ steps.cfg.outputs.qtcreator-version }}
+      release-tag: ${{ steps.cfg.outputs.release-tag }}
+      asset-name: ${{ steps.cfg.outputs.asset-name }}
+      install-prefix: ${{ steps.cfg.outputs.install-prefix }}
+      qt-install-dir: ${{ steps.cfg.outputs.qt-install-dir }}
+      qtcreator-install-dir: ${{ steps.cfg.outputs.qtcreator-install-dir }}
+      qt-url: ${{ steps.cfg.outputs.qt-url }}
+      libclang-url: ${{ steps.cfg.outputs.libclang-url }}
+      mingw-url: ${{ steps.cfg.outputs.mingw-url }}
+      build-date: ${{ steps.date.outputs.build-date }}
+    steps:
+      - name: check out
+        uses: actions/checkout@v7.0.1
+
+      - name: resolve build config
+        id: cfg
+        run: |
+          python3 ./utils/qtcreator_config.py \
+            --event "${{ github.event_name }}" \
+            --ref-name "${{ github.ref_name }}" \
+            --input-config "${{ inputs.config }}" \
+            --input-ref "${{ inputs.qtcreator_ref }}" \
+            >> "$GITHUB_OUTPUT"
+
+      - name: get build date
+        id: date
+        run: echo "build-date=$(date +'%Y%m%d')" >> "$GITHUB_OUTPUT"
+
+  check-versions:
+    name: Check versions
+    runs-on: ubuntu-latest
+    needs: versions_config
+    steps:
+      - name: show build config
+        run: |
+          echo "config-key=${{ needs.versions_config.outputs.config-key }}"
+          echo "qt=${{ needs.versions_config.outputs.qt }}"
+          echo "mingw=${{ needs.versions_config.outputs.mingw }}"
+          echo "llvm=${{ needs.versions_config.outputs.llvm }}"
+          echo "openssl=${{ needs.versions_config.outputs.openssl }}"
+          echo "qtcreator-ref=${{ needs.versions_config.outputs.qtcreator-ref }}"
+          echo "qtcreator-version=${{ needs.versions_config.outputs.qtcreator-version }}"
+          echo "release-tag=${{ needs.versions_config.outputs.release-tag }}"
+          echo "asset-name=${{ needs.versions_config.outputs.asset-name }}"
+          echo "install-prefix=${{ needs.versions_config.outputs.install-prefix }}"
+          echo "qt-url=${{ needs.versions_config.outputs.qt-url }}"
+          echo "libclang-url=${{ needs.versions_config.outputs.libclang-url }}"
+          echo "mingw-url=${{ needs.versions_config.outputs.mingw-url }}"
+
+      # 校验依赖下载链接是否可用，避免 Qt 与 MinGW/libclang 组合不匹配或资产缺失
+      - name: check dependency urls
+        env:
+          QT_URL: ${{ needs.versions_config.outputs.qt-url }}
+          LIBCLANG_URL: ${{ needs.versions_config.outputs.libclang-url }}
+          MINGW_URL: ${{ needs.versions_config.outputs.mingw-url }}
+        run: |
+          set -euo pipefail
+          for url in "$MINGW_URL" "$LIBCLANG_URL" "$QT_URL"; do
+            code=$(curl -sIL --retry 3 --retry-delay 2 -o /dev/null -w '%{http_code}' "$url" || true)
+            if [ "$code" != "200" ]; then
+              echo "::error::依赖下载链接不可用 (HTTP $code): $url"
+              exit 1
+            fi
+            echo "OK (HTTP 200): $url"
+          done
+
+  # 已有发布资产不再构建：release 资产已存在则终止后续 build/release
+  precheck:
+    name: check existing release asset
+    runs-on: ubuntu-latest
+    needs:
+      - versions_config
+      - check-versions
+    permissions:
+      contents: read
+    outputs:
+      skip: ${{ steps.check.outputs.skip }}
+    steps:
+      - name: Check release asset
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.versions_config.outputs.release-tag }}
+          ASSET: ${{ needs.versions_config.outputs.asset-name }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          if [ "$FORCE" = "true" ]; then
+            echo "force rebuild, skip=false"
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          assets=$(gh release view "$TAG" --repo "${{ github.repository }}" --json assets --jq '.assets[].name' 2>/dev/null || true)
+          if echo "$assets" | grep -qxF "$ASSET"; then
+            echo "release asset $ASSET already exists, skip build"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "release asset $ASSET not found, will build"
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  build-qtcreator:
+    name: build qtcreator
+    runs-on: windows-2022
+    needs:
+      - versions_config
+      - check-versions
+      - precheck
+    if: needs.precheck.outputs.skip != 'true'
+    strategy:
+      fail-fast: false
+    env:
+      INSTALL_PREFIX: ${{ needs.versions_config.outputs.install-prefix }}
+      QT_VER: ${{ needs.versions_config.outputs.qt }}
+      QTCREATOR_REF: ${{ needs.versions_config.outputs.qtcreator-ref }}
+      ASSET_NAME: ${{ needs.versions_config.outputs.asset-name }}
+      QT_URL: ${{ needs.versions_config.outputs.qt-url }}
+      LIBCLANG_URL: ${{ needs.versions_config.outputs.libclang-url }}
+      MINGW_URL: ${{ needs.versions_config.outputs.mingw-url }}
+
+    steps:
+      - name: check out
+        uses: actions/checkout@v7.0.1
+
+      - name: Install ninja (windows)
+        run: choco install ninja -y
+
+      - name: prepare libraries
+        shell: cmd
+        run: |
+          set "QT_ROOT=%INSTALL_PREFIX%\Qt\%QT_VER%"
+          if not exist "%INSTALL_PREFIX%\Qt" mkdir "%INSTALL_PREFIX%\Qt"
+
+          echo --------------------------- download mingw --------------------------------
+          curl -fL --retry 3 -o mingw.7z "%MINGW_URL%"
+          if errorlevel 1 exit /b 1
+          echo --------------------------- download libclang --------------------------------
+          curl -fL --retry 3 -o libclang.7z "%LIBCLANG_URL%"
+          if errorlevel 1 exit /b 1
+          echo --------------------------- download qt %QT_VER% --------------------------------
+          curl -fL --retry 3 -o qt.7z "%QT_URL%"
+          if errorlevel 1 exit /b 1
+
+          echo --------------------------- extract mingw / libclang --------------------------------
+          7z x mingw.7z -o"%INSTALL_PREFIX%" -y
+          if errorlevel 1 exit /b 1
+          7z x libclang.7z -o"%INSTALL_PREFIX%" -y
+          if errorlevel 1 exit /b 1
+
+          echo --------------------------- extract qt %QT_VER% --------------------------------
+          python utils\install_qt_archive.py --archive qt.7z --target "%QT_ROOT%"
+          if errorlevel 1 exit /b 1
+
+          echo --------------------------- check installed toolsets --------------------------------
+          if not exist "%INSTALL_PREFIX%\MinGW\bin\g++.exe" (
+            echo ::error::MinGW 未安装到 %INSTALL_PREFIX%\MinGW
+            exit /b 1
+          )
+          if not exist "%INSTALL_PREFIX%\libclang\bin\clang.exe" (
+            echo ::error::libclang 未安装到 %INSTALL_PREFIX%\libclang
+            exit /b 1
+          )
+          if not exist "%QT_ROOT%\qt\bin\qmake.exe" (
+            echo ::error::Qt 未安装到 %QT_ROOT%\qt
+            exit /b 1
+          )
+          if not exist "%QT_ROOT%\3rdParty\openssl" (
+            echo ::error::缺少 %QT_ROOT%\3rdParty\openssl
+            exit /b 1
+          )
+          if not exist "%QT_ROOT%\3rdParty\vulkan\Lib\vulkan-1.a" (
+            echo ::error::缺少 %QT_ROOT%\3rdParty\vulkan
+            exit /b 1
+          )
+
+      - name: clone qt-creator
+        shell: cmd
+        run: |
+          set "SRC=%RUNNER_TEMP%\qt-creator-src"
+          if exist "%SRC%" rmdir /s /q "%SRC%"
+          git clone --depth 1 --branch "%QTCREATOR_REF%" https://github.com/qt-creator/qt-creator.git "%SRC%"
+          if errorlevel 1 (
+            echo clone by branch failed, fallback to fetch ref %QTCREATOR_REF% directly
+            rmdir /s /q "%SRC%" 2>nul
+            mkdir "%SRC%"
+            pushd "%SRC%"
+            git init -q
+            git remote add origin https://github.com/qt-creator/qt-creator.git
+            git fetch --depth 1 origin "%QTCREATOR_REF%"
+            if errorlevel 1 exit /b 1
+            git checkout -q FETCH_HEAD
+            if errorlevel 1 exit /b 1
+            popd
+          )
+          echo --------------------------- qt-creator commit --------------------------------
+          git -C "%SRC%" log -1 --oneline
+          git -C "%SRC%" describe --tags --always
+
+      - name: Config & build & install Qt Creator
+        shell: cmd
+        run: |
+          set "BUILD_DIR=%RUNNER_TEMP%\build"
+          set "QT_INSTALL_DIR=%INSTALL_PREFIX%\Qt\%QT_VER%\qt"
+          set "QTCREATOR_SRC=%RUNNER_TEMP%\qt-creator-src"
+          set "VULKAN_DIR=%INSTALL_PREFIX%\Qt\%QT_VER%\3rdParty\vulkan"
+          set "PATH=%INSTALL_PREFIX%\MinGW\bin;%INSTALL_PREFIX%\libclang\bin;%QT_INSTALL_DIR%\bin;%PATH%"
+
+          echo --------------------------- test toolsets --------------------------------
+          cmake --version | findstr version
+          ninja --version
+          python -V
+          perl -v | findstr version
+          g++ -v 2>&1 | findstr /i "gcc version"
+          clang --version | findstr /i "clang version"
+
+          echo --------------------------- Config Qt Creator %QTCREATOR_REF% --------------------------------
+          cmake -G Ninja -Wno-dev -Wno-deprecated -DCMAKE_BUILD_TYPE=Release ^
+            -DCMAKE_CXX_FLAGS="-Wno-dangling-reference -Wno-unknown-pragmas -Wno-missing-field-initializers -Wno-deprecated-declarations -Wno-deprecated-enum-enum-conversion " ^
+            -DCMAKE_INSTALL_PREFIX="%QT_INSTALL_DIR%/../qtcreator" ^
+            -DCMAKE_PREFIX_PATH="%QT_INSTALL_DIR%" ^
+            -DVulkan_LIBRARY="%VULKAN_DIR%/Lib/vulkan-1.a" ^
+            -DVulkan_INCLUDE_DIR="%VULKAN_DIR%/Include" ^
+            -DBUILD_DEVELOPER_DOCS:BOOL=OFF ^
+            -DBUILD_DOCS_BY_DEFAULT:BOOL=OFF ^
+            -DVulkan_GLSLANG_VALIDATOR_EXECUTABLE="%VULKAN_DIR%/Bin/glslangValidator.exe" ^
+            -DVulkan_GLSLC_EXECUTABLE="%VULKAN_DIR%/Bin/glslc.exe" ^
+            -DWITH_DOCS:BOOL=ON ^
+            -DBUILD_EXECUTABLE_CMDBRIDGE=OFF ^
+            -S"%QTCREATOR_SRC%" -B"%BUILD_DIR%"
+          if errorlevel 1 exit /b 1
+
+          echo --------------------------- build Qt Creator --------------------------------
+          cmake --build "%BUILD_DIR%" --parallel
+          if errorlevel 1 exit /b 1
+
+          echo --------------------------- build translation ts_zh_CN --------------------------------
+          cmake --build "%BUILD_DIR%" --target ts_zh_CN
+          if errorlevel 1 exit /b 1
+
+          echo --------------------------- install Qt Creator --------------------------------
+          cmake --install "%BUILD_DIR%" --strip
+          if errorlevel 1 exit /b 1
+
+      - name: verify install
+        shell: cmd
+        run: |
+          python utils\verify_install.py ^
+            --qt-dir "%INSTALL_PREFIX%\Qt\%QT_VER%\qt" ^
+            --qtcreator-dir "%INSTALL_PREFIX%\Qt\%QT_VER%\qtcreator" ^
+            --thirdparty-dir "%INSTALL_PREFIX%\Qt\%QT_VER%\3rdParty"
+          if errorlevel 1 exit /b 1
+
+      - name: package
+        shell: cmd
+        run: |
+          for /f %%i in ('python -c "import os;print(os.cpu_count())"') do set MMT=%%i
+          echo --------------------------- package Qt\%QT_VER% (mmt=%MMT%) --------------------------------
+          cd /d "%INSTALL_PREFIX%"
+          7z a -t7z -mx=9 -m0=LZMA2 -md=256m -mfb=64 -ms=4g -mmt=%MMT% "%GITHUB_WORKSPACE%\%ASSET_NAME%" "Qt\%QT_VER%"
+          if errorlevel 1 exit /b 1
+          dir "%GITHUB_WORKSPACE%\%ASSET_NAME%"
+
+      - name: upload zipped qtcreator files
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: 'zipped-qtcreator'
+          path: ./${{ needs.versions_config.outputs.asset-name }}
+
+  release:
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    needs:
+      - versions_config
+      - build-qtcreator
+      - precheck
+    if: needs.precheck.outputs.skip != 'true'
+
+    steps:
+      - name: Download artifact
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: 'zipped-qtcreator'
+          path: ./
+
+      - name: Upload to Release
+        id: upload_to_release
+        uses: softprops/action-gh-release@v3.1.1
+        with:
+          files: "*.7z"
+          tag_name: ${{ needs.versions_config.outputs.release-tag }}
+          # 必须显式指定 target_commitish，否则新建 tag 会被 GitHub 创建在默认分支(main)的 HEAD 上，
+          # 而不是本次触发构建的提交
+          target_commitish: ${{ github.sha }}
+          name: ${{ needs.versions_config.outputs.release-tag }}
+          body: |
+            Qt Creator ${{ needs.versions_config.outputs.qtcreator-version }} (Qt ${{ needs.versions_config.outputs.qt }} + MinGW x86_64)
+
+            - Qt Creator: ${{ needs.versions_config.outputs.qtcreator-ref }} (版本 ${{ needs.versions_config.outputs.qtcreator-version }})
+            - Qt: ${{ needs.versions_config.outputs.qt }}
+            - MinGW: ${{ needs.versions_config.outputs.mingw }}
+            - LLVM/libclang: ${{ needs.versions_config.outputs.llvm }}
+            - OpenSSL: ${{ needs.versions_config.outputs.openssl }}
+            - 配置: ${{ needs.versions_config.outputs.config-key }}
+            - 安装布局: 解压到 `${{ needs.versions_config.outputs.install-prefix }}`，得到 `Qt\${{ needs.versions_config.outputs.qt }}\qt`、`Qt\${{ needs.versions_config.outputs.qt }}\3rdParty`、`Qt\${{ needs.versions_config.outputs.qt }}\qtcreator`
+            - Build date: ${{ needs.versions_config.outputs.build-date }}
+            - Commit: ${{ github.sha }}

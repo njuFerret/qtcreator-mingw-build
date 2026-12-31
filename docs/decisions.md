@@ -1,0 +1,37 @@
+# 决策记录（qtcreator-mingw-build）
+
+> 需求盘问留痕：日期、决策、理由、被否决的备选。
+
+## 2026-12-31 · 第一轮（目标与约束）
+
+| # | 决策 | 理由 | 被否决的备选 |
+|---|------|------|--------------|
+| D1 | Qt Creator 源码取自 `https://github.com/qt-creator/qt-creator`，使用**最新稳定 tag**（不含 rc / beta） | 与本地 `E:\qt\gits\qt\qt-creator` 用法一致，且能跟进最新稳定版 | 官方源码 zip（`qt-creator-opensource-src-<ver>.zip`）；固定某个旧 tag |
+| D2 | 预编译 Qt 从 `njuFerret/qt6_mingw_build` 的 `qt-v<ver>` release 下载（资产 `<qt>_llvm-<llvm>_<mingw>.7z`），libclang 从 `njuFerret/actions` 的 `libclang-<llvm>` release 下载（`libclang-<llvm>_<mingw>_static.7z`）；均解压到 `D:\Dev`，得到 `D:\Dev\Qt\<ver>\qt`（含 `3rdParty`，其中含 openssl）与 `D:\Dev\libclang` | 不重复构建 Qt；沿用参考工程已验证的资产路径与 `check-versions` 的 HTTP 200 预检 | 在 CI 里从源码编译 Qt |
+| D3 | 构建参数沿用 `E:\bb\qt6_build_qtcreator.bat`：`-G Ninja`、Release、`-DCMAKE_INSTALL_PREFIX=D:\Dev\Qt\<ver>\qtcreator`、Vulkan 四项取 `D:\Dev\Qt\<ver>\3rdParty\vulkan`、`WITH_DOCS=ON`、`BUILD_DEVELOPER_DOCS=OFF`、`BUILD_DOCS_BY_DEFAULT=OFF`、`BUILD_EXECUTABLE_CMDBRIDGE=OFF`；保留 `ts_zh_CN` 目标；**启用** `cmake --install --strip` | 本地 `D:\Dev\Qt\6.8.4\qtcreator` 即安装布局（`bin/lib/share`），不 install 无法得到可独立分发的目录 | 保持 bat 中 `cmake --install` 被注释的状态 |
+| D4 | 发布内容：`D:\Dev\Qt\<ver>` **整体**压缩（含 `qt`、`3rdParty`（含 openssl）、`qtcreator`）；资产名 `<qt_ver>_llvm-<llvm_ver>_<MinGW_ver>_openssl-<openssl_ver>.7z`；7z 参数 `-mx=9 -m0=LZMA2 -md=256m -mfb=64 -ms=4g -mmt=<os.cpu_count()>` | 一套产物同时包含 Qt 与 Qt Creator，开箱即用 | 只打包 `qtcreator` 目录；参考工程旧命名 `<ver>_llvm-<llvm>_<mingw>.7z` |
+| D5 | 触发：推送 tag `qt-<ver>` 或 `workflow_dispatch`；沿用 `precheck`（目标 release 资产已存在则跳过，`force` 可强制重建） | 与参考工程行为一致，且按 tag 精确对应配置 | 仅在 push `dev` 分支时构建 |
+| D6 | 工程位置：`E:\qt\actions\qtcreator-mingw-build`，结构镜像 `qt6_mingw_build` | 用户指定 | 放在当前工作区 |
+| D7 | 产物只做存在性/数量校验，**不**在 runner 上运行 `qtcreator.exe` | 无桌面会话，运行 GUI 程序会挂起 | 运行 `qtcreator.exe -version` 冒烟 |
+
+## 2026-12-31 · 第二轮（方案细节）
+
+| # | 决策 | 理由 | 被否决的备选 |
+|---|------|------|--------------|
+| D8 | Qt Creator 版本在 json 中**写死具体 tag**（`qtcreator_ref`，当前 `v21.0.1`），不在运行时解析 "latest" | 用户选择 B：可复现 | 运行时 `git ls-remote` 取最新稳定 tag |
+| D9 | 预置两套配置：`qt-6.8.4`（6.8.4 / llvm 19.1.5 / mingw 13.1.0_fix2 / openssl 3.6.3）与 `qt-6.12.1`（6.12.1 / llvm 22.1.8 / mingw 15.2.0 / openssl 3.6.3），`active: "qt-6.8.4"` | 字段结构一次定型，切版本只改 active 或打 tag | 只预置一套 |
+| D10 | **修正 D5**：触发 tag 为 **`qtc-<qtcreator_ver>`**（如 `qtc-20.0.1`），Qt Creator 版本直接由推送的 tag 给出，不取自配置参数；不再用 `qt-<qtver>` 作为触发 tag | 用户更正：tag 对应 Qt Creator 版本 | 以 `qt-<qtver>` 触发；在配置中带 qtcreator 版本 |
+
+## 2026-12-31 · 第三轮（更正后的细节，全部按推荐）
+
+| # | 决策 | 理由 | 被否决的备选 |
+|---|------|------|--------------|
+| D11 | tag 版本号为唯一来源：`qtc-20.0.1` → checkout `v20.0.1`；json 的 `default_qtcreator_ref`（当前 `v21.0.1`）仅作手动触发默认值 | 打 tag 即构建对应版本，无需先改 json；release body 记录实际 ref 与 commit | 以 json 写死的 ref 为准、tag 不一致报错 |
+| D12 | tag 触发时使用 `active` 配置；需要换工具链时改 `active` 或手动触发传 `config` | 与参考工程“一份 active 快照”一致 | tag 扩展为 `qtc-<ver>-qt<qtver>` |
+| D13 | release tag = `qtc-<ver>` 本身（手动触发亦同，不存在则创建）；同一 release 下不同工具链由资产名区分；`precheck` 按目标资产名判断是否跳过 | 同一 Qt Creator 版本可对应多套工具链产物 | 每个工具链单独 tag |
+| D14 | 手动触发输入：`config`（留空=active）、`qtcreator_ref`（留空=json 默认，支持 `latest` 解析最新稳定 tag、支持 `20.0.1` 自动补 `v` 前缀、支持 commit）、`force` | 保留灵活性且低成本 | 只提供 `force` |
+| D15 | 资产名中 MinGW 字符串直接使用配置 `mingw` 字段原文 | 资产名与下载源文件名同源，避免维护两套 MinGW 命名 | 另设 `mingw_name` 输出 `MinGW-w64-...` 格式 |
+| D16 | 构建目录 `${{ runner.temp }}\build`；runner 上 `choco install ninja -y`，cmake/python/perl/7z 用 `windows-2022` 自带；PATH 顺序 `MinGW\bin` → `libclang\bin` → `Qt\bin` → 系统 | 不污染 `D:\Dev` 安装前缀；沿用 bat 的工具链顺序（MinGW 必须最先） | 构建目录放 `D:\Dev` |
+| D17 | 工程内附中文 `README.md`（配置字段、tag 触发示例、手动触发、本地复现） | 便于后续维护 | 无文档 |
+
+
