@@ -47,7 +47,7 @@
 
 | # | 决策 | 理由 | 被否决的备选 |
 |---|------|------|--------------|
-| D22 | 在 CMake 配置完成后、全量编译前生成 Qt Creator 英文翻译模板 `qtcreator_en_<qtcreator_ver>.ts` 并随 release 发布：先 `cmake --build --target ts_untranslated`（生成 lupdate 响应文件与 wizard/snippet 生成头文件），再 `lupdate -locations relative -no-ui-lines "@<build>/share/qtcreator/translations/lupdate-args.lst" -ts qtcreator_en_<ver>.ts`（`language="en"`，失败回退复制 `qtcreator_untranslated.ts`）；`precheck` 要求 `.7z` 与 `.ts` 同时存在才跳过；artifact 与 release 同时上传 `.7z` 与 `.ts` | 用户要求：编译环境配置完成后、开始编译前生成翻译文件包并发布到 release；qt-creator 无 `ts_en` 目标（`languages` 不含 en），`qtcreator_en.ts` 为手工维护的小文件，故以 lupdate 全量提取源字符串生成 en 模板 | 使用 `ts_all` 生成全部语言 ts；直接发布仓库内手工 `qtcreator_en.ts` |
+| D22 | 在 CMake 配置完成后、全量编译前生成 Qt Creator 英文翻译模板 `qtcreator_en_<qtcreator_ver>.ts` 并随 release 发布：先 `cmake --build --target ts_all`（刷新全部语言 ts，并生成 lupdate 响应文件与 wizard/snippet 生成头文件），再 `lupdate -locations relative -no-ui-lines "@<build>/share/qtcreator/translations/lupdate-args.lst" -ts qtcreator_en_<ver>.ts`（`language="en"`，全量源字符串，失败回退复制 `qtcreator_untranslated.ts`）；`precheck` 要求 `.7z` 与 `.ts` 同时存在才跳过；artifact 与 release 同时上传 `.7z` 与 `.ts` | 用户要求：编译环境配置完成后、开始编译前生成翻译文件包并发布到 release；qt-creator 无 `ts_en` 目标（`languages` 不含 en），`qtcreator_en.ts` 为手工维护的小文件，故以 lupdate 全量提取源字符串生成 en 模板；用户明确要求使用 `ts_all`（全部）而非 `ts_untranslated` | 仅 `ts_untranslated`；直接发布仓库内手工 `qtcreator_en.ts` |
 
 
 | D22 | 打包根目录修正：`package` 步骤改为 `cd /d "%INSTALL_PREFIX%\Qt"` 后压缩 `%QT_VER%`，压缩包内顶层由 `Qt\<ver>\...` 改为 `<ver>\...`（不含父目录 `Qt`）；release 说明与 README 同步为「解压到 `D:/Dev/Qt`」 | 用户指出应压缩 `D:/Dev/Qt/<ver>` 目录本身及其子目录，不含父目录 `Qt`，解压后直接得到 `D:/Dev/Qt/6.8.6/...` | 保持压缩 `Qt\<ver>`（解压到 `D:/Dev`） |
