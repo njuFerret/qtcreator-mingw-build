@@ -81,7 +81,7 @@ git push origin qtc-20.0.1
    - 下载并解压 MinGW → `D:\Dev\MinGW`，libclang → `D:\Dev\libclang`，Qt → `D:\Dev\Qt\<ver>`（含 `3rdParty\openssl`），Vulkan SDK → `D:\Dev\Qt\<ver>\3rdParty\VulkanSDK`；
    - `git clone --depth 1 --branch <ref>` 拉取 `qt-creator`（非 tag/分支时回退为 `git fetch origin <ref>`）；
    - 构建参数沿用 `E:\bb\qt6_build_qtcreator.bat`：`-G Ninja`、Release、`CMAKE_INSTALL_PREFIX=D:\Dev\Qt\<ver>\qtcreator`、Vulkan 四项取 `3rdParty\VulkanSDK`、`WITH_DOCS=ON`、`BUILD_DEVELOPER_DOCS=OFF`、`BUILD_DOCS_BY_DEFAULT=OFF`、`BUILD_EXECUTABLE_CMDBRIDGE=OFF`；
-   - **配置完成后、开始编译前**：`cmake --build --target ts_all` 生成 lupdate 响应文件、翻译用生成头文件并刷新全部语言 ts（untranslated + cs/da/de/fr/hr/ja/pl/ru/sl/sv/uk/zh_CN/zh_TW），再用 `lupdate` 以 `-ts qtcreator_en_<ver>.ts` 生成英文翻译模板（`language="en"`，包含全部源字符串），产物放在工作区根目录；直接调用失败时回退复制 `qtcreator_untranslated.ts`；
+   - **配置完成后、开始编译前**：`cmake --build --target ts_untranslated`（只处理 `untranslated` 这一项，即生成全部源字符串、无译文的模板 `qtcreator_untranslated.ts`，同时产出 lupdate 响应文件与翻译用生成头文件），再用 `lupdate` 以 `-ts qtcreator_en_<ver>.ts` 生成同内容的英文模板（全部源字符串、无译文），产物放在工作区根目录；直接调用失败时回退复制 `qtcreator_untranslated.ts`；不触碰 cs/da/de/fr/hr/ja/pl/ru/sl/sv/uk/zh_CN/zh_TW 等语言文件；
    - `cmake --build --parallel` → `--target ts_zh_CN` → `cmake --install --strip`；
    - 校验安装产物与翻译模板存在性；
    - 打包并上传 artifact（`.7z` 与 `.ts`）。
