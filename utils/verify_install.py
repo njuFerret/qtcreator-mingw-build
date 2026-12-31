@@ -68,6 +68,10 @@ def main():
     check_dir(qtc_dir / "share", "Qt Creator share 目录")
     check_file(qt_dir / "bin" / "qmake.exe", "qmake.exe")
     check_dir(tp_dir / "openssl", "3rdParty/openssl 目录")
+    check_dir(tp_dir / "vulkan", "3rdParty/vulkan 目录")
+    check_file(tp_dir / "vulkan" / "Lib" / "vulkan-1.a", "vulkan-1.a")
+    check_file(tp_dir / "vulkan" / "Bin" / "glslc.exe", "glslc.exe")
+    check_file(tp_dir / "vulkan" / "Bin" / "glslangValidator.exe", "glslangValidator.exe")
 
     for label, d in (("qtcreator", qtc_dir), ("qt", qt_dir)):
         if d.is_dir():

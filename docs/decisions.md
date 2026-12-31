@@ -35,4 +35,11 @@
 | D17 | 工程内附中文 `README.md`（配置字段、tag 触发示例、手动触发、本地复现） | 便于后续维护 | 无文档 |
 | D18 | **修正 D4/D15**：发布资产名末尾追加 `_qtc_<qtcreator_ver>`，完整规则为 `<qt>_llvm-<llvm>_<mingw>_openssl-<openssl>_qtc_<qtcreator_ver>.7z`（如 `6.8.4_llvm-19.1.5_MinGW-x86_64-13.1.0-release-posix-seh-ucrt-rt_v11-rev1_fix2_openssl-3.6.3_qtc_20.0.1.7z`） | 同一 Qt 工具链可对应多个 Qt Creator 版本，资产名需自描述 Qt Creator 版本；用户指定置于末尾 | 保持旧命名、不含 Qt Creator 版本；`qtc_` 前缀 |
 
+## 2026-12-31 · 首次运行修复
+
+| # | 决策 | 理由 | 被否决的备选 |
+|---|------|------|--------------|
+| D19 | 预编译 Qt 包不含 `3rdParty\vulkan`，新增独立下载 Vulkan SDK（`${vulkan_link_prefix}/vulkanSDK_${vulkan}.7z`，来自 `njuFerret/test_msys2` 的 `deps_vulkanSDK`）并安装到 `D:\Dev\Qt\<ver>\3rdParty\vulkan`；配置新增必填字段 `vulkan` / `vulkan_link_prefix`，新增通用脚本 `utils/install_archive_dir.py`，`verify_install.py` 增加 vulkan 文件校验 | 首次运行在 `check installed toolsets` 报 `缺少 D:\Dev\Qt\6.8.6\3rdParty\vulkan`；与参考工程 `qt6_mingw_build` 的 vulkan 来源保持一致，且产物仍包含完整 `3rdParty` | 删除 Vulkan 相关 CMake 参数；依赖用户本机目录 |
+| D20 | 修复 workflow 未被 GitHub 注册：删除 `build-qtcreator` 中无 `matrix` 的 `strategy: fail-fast: false`（提交 4bd0c85） | GitHub 要求 `strategy` 必须含 `matrix`，否则整个 workflow 被静默拒绝；已用 SchemaStore `github-workflow.json` 校验通过 | 保留 strategy 并补 matrix |
+
 

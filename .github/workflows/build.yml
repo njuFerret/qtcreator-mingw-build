@@ -36,6 +36,7 @@ jobs:
       mingw: ${{ steps.cfg.outputs.mingw }}
       llvm: ${{ steps.cfg.outputs.llvm }}
       openssl: ${{ steps.cfg.outputs.openssl }}
+      vulkan: ${{ steps.cfg.outputs.vulkan }}
       qtcreator-ref: ${{ steps.cfg.outputs.qtcreator-ref }}
       qtcreator-version: ${{ steps.cfg.outputs.qtcreator-version }}
       release-tag: ${{ steps.cfg.outputs.release-tag }}
@@ -46,6 +47,7 @@ jobs:
       qt-url: ${{ steps.cfg.outputs.qt-url }}
       libclang-url: ${{ steps.cfg.outputs.libclang-url }}
       mingw-url: ${{ steps.cfg.outputs.mingw-url }}
+      vulkan-url: ${{ steps.cfg.outputs.vulkan-url }}
       build-date: ${{ steps.date.outputs.build-date }}
     steps:
       - name: check out
@@ -77,6 +79,7 @@ jobs:
           echo "mingw=${{ needs.versions_config.outputs.mingw }}"
           echo "llvm=${{ needs.versions_config.outputs.llvm }}"
           echo "openssl=${{ needs.versions_config.outputs.openssl }}"
+          echo "vulkan=${{ needs.versions_config.outputs.vulkan }}"
           echo "qtcreator-ref=${{ needs.versions_config.outputs.qtcreator-ref }}"
           echo "qtcreator-version=${{ needs.versions_config.outputs.qtcreator-version }}"
           echo "release-tag=${{ needs.versions_config.outputs.release-tag }}"
@@ -85,6 +88,7 @@ jobs:
           echo "qt-url=${{ needs.versions_config.outputs.qt-url }}"
           echo "libclang-url=${{ needs.versions_config.outputs.libclang-url }}"
           echo "mingw-url=${{ needs.versions_config.outputs.mingw-url }}"
+          echo "vulkan-url=${{ needs.versions_config.outputs.vulkan-url }}"
 
       # 校验依赖下载链接是否可用，避免 Qt 与 MinGW/libclang 组合不匹配或资产缺失
       - name: check dependency urls
@@ -92,9 +96,10 @@ jobs:
           QT_URL: ${{ needs.versions_config.outputs.qt-url }}
           LIBCLANG_URL: ${{ needs.versions_config.outputs.libclang-url }}
           MINGW_URL: ${{ needs.versions_config.outputs.mingw-url }}
+          VULKAN_URL: ${{ needs.versions_config.outputs.vulkan-url }}
         run: |
           set -euo pipefail
-          for url in "$MINGW_URL" "$LIBCLANG_URL" "$QT_URL"; do
+          for url in "$MINGW_URL" "$LIBCLANG_URL" "$VULKAN_URL" "$QT_URL"; do
             code=$(curl -sIL --retry 3 --retry-delay 2 -o /dev/null -w '%{http_code}' "$url" || true)
             if [ "$code" != "200" ]; then
               echo "::error::依赖下载链接不可用 (HTTP $code): $url"
@@ -153,6 +158,7 @@ jobs:
       QT_URL: ${{ needs.versions_config.outputs.qt-url }}
       LIBCLANG_URL: ${{ needs.versions_config.outputs.libclang-url }}
       MINGW_URL: ${{ needs.versions_config.outputs.mingw-url }}
+      VULKAN_URL: ${{ needs.versions_config.outputs.vulkan-url }}
 
     steps:
       - name: check out
@@ -176,6 +182,9 @@ jobs:
           echo --------------------------- download qt %QT_VER% --------------------------------
           curl -fL --retry 3 -o qt.7z "%QT_URL%"
           if errorlevel 1 exit /b 1
+          echo --------------------------- download vulkanSDK --------------------------------
+          curl -fL --retry 3 -o vulkan.7z "%VULKAN_URL%"
+          if errorlevel 1 exit /b 1
 
           echo --------------------------- extract mingw / libclang --------------------------------
           7z x mingw.7z -o"%INSTALL_PREFIX%" -y
@@ -185,6 +194,10 @@ jobs:
 
           echo --------------------------- extract qt %QT_VER% --------------------------------
           python utils\install_qt_archive.py --archive qt.7z --target "%QT_ROOT%"
+          if errorlevel 1 exit /b 1
+
+          echo --------------------------- install vulkanSDK -> 3rdParty\vulkan --------------------------------
+          python utils\install_archive_dir.py --archive vulkan.7z --marker "Bin/glslc.exe" --target "%QT_ROOT%\3rdParty\vulkan"
           if errorlevel 1 exit /b 1
 
           echo --------------------------- check installed toolsets --------------------------------
@@ -206,6 +219,10 @@ jobs:
           )
           if not exist "%QT_ROOT%\3rdParty\vulkan\Lib\vulkan-1.a" (
             echo ::error::缺少 %QT_ROOT%\3rdParty\vulkan
+            exit /b 1
+          )
+          if not exist "%QT_ROOT%\3rdParty\vulkan\Bin\glslc.exe" (
+            echo ::error::缺少 %QT_ROOT%\3rdParty\vulkan\Bin\glslc.exe
             exit /b 1
           )
 
@@ -337,6 +354,7 @@ jobs:
             - MinGW: ${{ needs.versions_config.outputs.mingw }}
             - LLVM/libclang: ${{ needs.versions_config.outputs.llvm }}
             - OpenSSL: ${{ needs.versions_config.outputs.openssl }}
+            - Vulkan SDK: ${{ needs.versions_config.outputs.vulkan }}
             - 配置: ${{ needs.versions_config.outputs.config-key }}
             - 安装布局: 解压到 `${{ needs.versions_config.outputs.install-prefix }}`，得到 `Qt\${{ needs.versions_config.outputs.qt }}\qt`、`Qt\${{ needs.versions_config.outputs.qt }}\3rdParty`、`Qt\${{ needs.versions_config.outputs.qt }}\qtcreator`
             - Build date: ${{ needs.versions_config.outputs.build-date }}

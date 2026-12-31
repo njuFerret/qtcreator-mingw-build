@@ -29,9 +29,11 @@ qtcreator-mingw-build/
 | `configs.<key>.mingw` | MinGW 资产名（同时用于拼接下载 URL 与产物资产名） |
 | `configs.<key>.llvm` | libclang 版本（发布页 `libclang-<llvm>`） |
 | `configs.<key>.openssl` | OpenSSL 版本（仅用于产物资产名，实际 openssl 已随 Qt 压缩包内的 `3rdParty` 分发） |
+| `configs.<key>.vulkan` | Vulkan SDK 版本（如 `1.3.296.0`，安装到 `D:\Dev\Qt\<ver>\3rdParty\vulkan`） |
 | `configs.<key>.qt_link_prefix` | 预编译 Qt 发布页下载前缀（默认 `https://github.com/njuFerret/qt6_mingw_build/releases/download`） |
 | `configs.<key>.llvm_link_prefix` | libclang 发布页前缀（默认 `https://github.com/njuFerret/actions/releases`） |
 | `configs.<key>.mingw_link_prefix` | MinGW 发布页前缀（默认 `https://github.com/njuFerret/actions/releases/download/deps`） |
+| `configs.<key>.vulkan_link_prefix` | Vulkan SDK 发布页前缀（默认 `https://github.com/njuFerret/test_msys2/releases/download/deps_vulkanSDK`） |
 | `configs.<key>.install_prefix` | 安装根目录（默认 `D:\Dev`，Windows 路径需写成 `D:\\Dev`） |
 
 预置两套配置：
@@ -44,6 +46,7 @@ qtcreator-mingw-build/
 - Qt：`${qt_link_prefix}/qt-v${qt}/${qt}_llvm-${llvm}_${mingw}.7z`
 - libclang：`${llvm_link_prefix}/download/libclang-${llvm}/libclang-${llvm}_${mingw}_static.7z`
 - MinGW：`${mingw_link_prefix}/${mingw}.7z`
+- Vulkan SDK：`${vulkan_link_prefix}/vulkanSDK_${vulkan}.7z`（解压后安装到 `D:\Dev\Qt\<ver>\3rdParty\vulkan`；预编译 Qt 包只含 `3rdParty\openssl`，不含 vulkan）
 
 ## 触发方式
 
@@ -75,7 +78,7 @@ git push origin qtc-20.0.1
 2. **check-versions**（ubuntu）：打印配置，并对 MinGW / libclang / Qt 三个下载 URL 做 HTTP 200 预检。
 3. **precheck**（ubuntu）：`gh release view qtc-<ver>` 检查目标资产是否已存在，存在则跳过后续 job。
 4. **build-qtcreator**（windows-2022）：
-   - 下载并解压 MinGW → `D:\Dev\MinGW`，libclang → `D:\Dev\libclang`，Qt → `D:\Dev\Qt\<ver>`（含 `3rdParty`，内含 openssl / vulkan）；
+   - 下载并解压 MinGW → `D:\Dev\MinGW`，libclang → `D:\Dev\libclang`，Qt → `D:\Dev\Qt\<ver>`（含 `3rdParty\openssl`），Vulkan SDK → `D:\Dev\Qt\<ver>\3rdParty\vulkan`；
    - `git clone --depth 1 --branch <ref>` 拉取 `qt-creator`（非 tag/分支时回退为 `git fetch origin <ref>`）；
    - 构建参数沿用 `E:\bb\qt6_build_qtcreator.bat`：`-G Ninja`、Release、`CMAKE_INSTALL_PREFIX=D:\Dev\Qt\<ver>\qtcreator`、Vulkan 四项取 `3rdParty\vulkan`、`WITH_DOCS=ON`、`BUILD_DEVELOPER_DOCS=OFF`、`BUILD_DOCS_BY_DEFAULT=OFF`、`BUILD_EXECUTABLE_CMDBRIDGE=OFF`；
    - `cmake --build --parallel` → `--target ts_zh_CN` → `cmake --install --strip`；

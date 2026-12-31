@@ -8,9 +8,9 @@
   纯版本号 ``20.0.1`` 自动补 ``v`` 前缀）。
 
 输出（stdout，每行 ``key=value``，供 workflow 写入 ``$GITHUB_OUTPUT``）：
-  config-key / qt / mingw / llvm / openssl / qtcreator-ref / qtcreator-version
+  config-key / qt / mingw / llvm / openssl / vulkan / qtcreator-ref / qtcreator-version
   release-tag / asset-name / install-prefix / qt-install-dir / qtcreator-install-dir
-  qt-url / libclang-url / mingw-url
+  qt-url / libclang-url / mingw-url / vulkan-url
 """
 import argparse
 import json
@@ -30,9 +30,11 @@ REQUIRED_FIELDS = (
     "mingw",
     "llvm",
     "openssl",
+    "vulkan",
     "qt_link_prefix",
     "llvm_link_prefix",
     "mingw_link_prefix",
+    "vulkan_link_prefix",
     "install_prefix",
 )
 
@@ -177,6 +179,7 @@ def main():
     p = validate_profile(config_key, configs)
 
     qt, mingw, llvm, openssl = p["qt"], p["mingw"], p["llvm"], p["openssl"]
+    vulkan = p["vulkan"]
     prefix = p["install_prefix"].rstrip("\\/")
     qt_root = f"{prefix}\\Qt\\{qt}"
 
@@ -186,6 +189,7 @@ def main():
         "mingw": mingw,
         "llvm": llvm,
         "openssl": openssl,
+        "vulkan": vulkan,
         "qtcreator-ref": qtcreator_ref,
         "qtcreator-version": version,
         "release-tag": f"qtc-{version}",
@@ -196,6 +200,7 @@ def main():
         "qt-url": f"{p['qt_link_prefix']}/qt-v{qt}/{qt}_llvm-{llvm}_{mingw}.7z",
         "libclang-url": f"{p['llvm_link_prefix']}/download/libclang-{llvm}/libclang-{llvm}_{mingw}_static.7z",
         "mingw-url": f"{p['mingw_link_prefix']}/{mingw}.7z",
+        "vulkan-url": f"{p['vulkan_link_prefix']}/vulkanSDK_{vulkan}.7z",
     }
 
     print(f"active={active}", file=sys.stderr)
