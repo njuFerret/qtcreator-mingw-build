@@ -312,9 +312,9 @@ jobs:
         shell: cmd
         run: |
           for /f %%i in ('python -c "import os;print(os.cpu_count())"') do set MMT=%%i
-          echo --------------------------- package Qt\%QT_VER% (mmt=%MMT%) --------------------------------
-          cd /d "%INSTALL_PREFIX%"
-          7z a -t7z -mx=9 -m0=LZMA2 -md=256m -mfb=64 -ms=4g -mmt=%MMT% "%GITHUB_WORKSPACE%\%ASSET_NAME%" "Qt\%QT_VER%"
+          echo --------------------------- package %QT_VER% (mmt=%MMT%) --------------------------------
+          cd /d "%INSTALL_PREFIX%\Qt"
+          7z a -t7z -mx=9 -m0=LZMA2 -md=256m -mfb=64 -ms=4g -mmt=%MMT% "%GITHUB_WORKSPACE%\%ASSET_NAME%" "%QT_VER%"
           if errorlevel 1 exit /b 1
           dir "%GITHUB_WORKSPACE%\%ASSET_NAME%"
 
@@ -361,6 +361,6 @@ jobs:
             - OpenSSL: ${{ needs.versions_config.outputs.openssl }}
             - Vulkan SDK: ${{ needs.versions_config.outputs.vulkan }}
             - 配置: ${{ needs.versions_config.outputs.config-key }}
-            - 安装布局: 解压到 `${{ needs.versions_config.outputs.install-prefix }}`，得到 `Qt\${{ needs.versions_config.outputs.qt }}\qt`、`Qt\${{ needs.versions_config.outputs.qt }}\3rdParty`、`Qt\${{ needs.versions_config.outputs.qt }}\qtcreator`
+            - 安装布局: 解压到 `${{ needs.versions_config.outputs.install-prefix }}\Qt`，得到 `${{ needs.versions_config.outputs.qt }}\qt`、`${{ needs.versions_config.outputs.qt }}\3rdParty`、`${{ needs.versions_config.outputs.qt }}\qtcreator`
             - Build date: ${{ needs.versions_config.outputs.build-date }}
             - Commit: ${{ github.sha }}

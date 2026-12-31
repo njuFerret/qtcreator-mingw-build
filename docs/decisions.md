@@ -44,3 +44,4 @@
 | D21 | **修正 D19**：Vulkan SDK 安装目录改为 `D:\Dev\Qt\<ver>\3rdParty\VulkanSDK`（与 `qt6_build_qtcreator.bat` 的 `VULKAN_DIR=%BUILD_DEPS_DIR%\VulkanSDK` 命名一致）；`VULKAN_DIR` 与 `verify_install.py` 同步；`Lib\vulkan-1.a` 若不存在只告警不失败（Vulkan SDK 压缩包未附带 MinGW 导入库；Qt Creator 的 CMake 未引用 Vulkan，相关 `-D` 参数仅为与 bat 保持一致） | 第二次运行（run #2）仍失败于 `3rdParty\vulkan\Lib\vulkan-1.a` 检查，用户指出目录应为 `3rdParty\VulkanSDK` | 保持 `3rdParty\vulkan` 目录名 |
 
 
+| D22 | 打包根目录修正：`package` 步骤改为 `cd /d "%INSTALL_PREFIX%\Qt"` 后压缩 `%QT_VER%`，压缩包内顶层由 `Qt\<ver>\...` 改为 `<ver>\...`（不含父目录 `Qt`）；release 说明与 README 同步为「解压到 `D:/Dev/Qt`」 | 用户指出应压缩 `D:/Dev/Qt/<ver>` 目录本身及其子目录，不含父目录 `Qt`，解压后直接得到 `D:/Dev/Qt/6.8.6/...` | 保持压缩 `Qt\<ver>`（解压到 `D:/Dev`） |

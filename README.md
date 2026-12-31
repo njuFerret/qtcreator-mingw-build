@@ -90,9 +90,9 @@ git push origin qtc-20.0.1
 
 - 资产名：`<qt>_llvm-<llvm>_<mingw>_openssl-<openssl>_qtc_<qtcreator_ver>.7z`，例如
   `6.8.4_llvm-19.1.5_MinGW-x86_64-13.1.0-release-posix-seh-ucrt-rt_v11-rev1_fix2_openssl-3.6.3_qtc_20.0.1.7z`
-- 压缩内容：`D:\Dev\Qt\<ver>` 整体（`qt`、`3rdParty`（含 openssl）、`qtcreator`），压缩包内顶层为 `Qt\<ver>\...`
+- 压缩内容：`D:\Dev\Qt\<ver>` 整体（`qt`、`3rdParty`（含 openssl）、`qtcreator`），压缩包内顶层为 `<ver>\...`（**不含父目录 `Qt`**）
 - 7z 参数：`-t7z -mx=9 -m0=LZMA2 -md=256m -mfb=64 -ms=4g -mmt=<os.cpu_count()>`
-- 解压到 `D:\Dev` 即得到：
+- 解压到 `D:\Dev\Qt` 即得到：
 
 ```
 D:\Dev\Qt\6.8.4\
