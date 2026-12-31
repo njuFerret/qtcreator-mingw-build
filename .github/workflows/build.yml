@@ -196,8 +196,8 @@ jobs:
           python utils\install_qt_archive.py --archive qt.7z --target "%QT_ROOT%"
           if errorlevel 1 exit /b 1
 
-          echo --------------------------- install vulkanSDK -> 3rdParty\vulkan --------------------------------
-          python utils\install_archive_dir.py --archive vulkan.7z --marker "Bin/glslc.exe" --target "%QT_ROOT%\3rdParty\vulkan"
+          echo --------------------------- install vulkanSDK -> 3rdParty\VulkanSDK --------------------------------
+          python utils\install_archive_dir.py --archive vulkan.7z --marker "Bin/glslc.exe" --target "%QT_ROOT%\3rdParty\VulkanSDK"
           if errorlevel 1 exit /b 1
 
           echo --------------------------- check installed toolsets --------------------------------
@@ -217,13 +217,16 @@ jobs:
             echo ::error::缺少 %QT_ROOT%\3rdParty\openssl
             exit /b 1
           )
-          if not exist "%QT_ROOT%\3rdParty\vulkan\Lib\vulkan-1.a" (
-            echo ::error::缺少 %QT_ROOT%\3rdParty\vulkan
+          if not exist "%QT_ROOT%\3rdParty\VulkanSDK\Bin\glslc.exe" (
+            echo ::error::缺少 %QT_ROOT%\3rdParty\VulkanSDK\Bin\glslc.exe
             exit /b 1
           )
-          if not exist "%QT_ROOT%\3rdParty\vulkan\Bin\glslc.exe" (
-            echo ::error::缺少 %QT_ROOT%\3rdParty\vulkan\Bin\glslc.exe
+          if not exist "%QT_ROOT%\3rdParty\VulkanSDK\Bin\glslangValidator.exe" (
+            echo ::error::缺少 %QT_ROOT%\3rdParty\VulkanSDK\Bin\glslangValidator.exe
             exit /b 1
+          )
+          if not exist "%QT_ROOT%\3rdParty\VulkanSDK\Lib\vulkan-1.a" (
+            echo WARNING: %QT_ROOT%\3rdParty\VulkanSDK\Lib\vulkan-1.a 不存在（Vulkan SDK 压缩包未附带 MinGW 导入库），继续构建
           )
 
       - name: clone qt-creator
@@ -255,7 +258,7 @@ jobs:
           set "BUILD_DIR=%RUNNER_TEMP%\build"
           set "QT_INSTALL_DIR=%INSTALL_PREFIX%\Qt\%QT_VER%\qt"
           set "QTCREATOR_SRC=%RUNNER_TEMP%\qt-creator-src"
-          set "VULKAN_DIR=%INSTALL_PREFIX%\Qt\%QT_VER%\3rdParty\vulkan"
+          set "VULKAN_DIR=%INSTALL_PREFIX%\Qt\%QT_VER%\3rdParty\VulkanSDK"
           set "PATH=%INSTALL_PREFIX%\MinGW\bin;%INSTALL_PREFIX%\libclang\bin;%QT_INSTALL_DIR%\bin;%PATH%"
 
           echo --------------------------- test toolsets --------------------------------

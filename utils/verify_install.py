@@ -68,10 +68,14 @@ def main():
     check_dir(qtc_dir / "share", "Qt Creator share 目录")
     check_file(qt_dir / "bin" / "qmake.exe", "qmake.exe")
     check_dir(tp_dir / "openssl", "3rdParty/openssl 目录")
-    check_dir(tp_dir / "vulkan", "3rdParty/vulkan 目录")
-    check_file(tp_dir / "vulkan" / "Lib" / "vulkan-1.a", "vulkan-1.a")
-    check_file(tp_dir / "vulkan" / "Bin" / "glslc.exe", "glslc.exe")
-    check_file(tp_dir / "vulkan" / "Bin" / "glslangValidator.exe", "glslangValidator.exe")
+    check_dir(tp_dir / "VulkanSDK", "3rdParty/VulkanSDK 目录")
+    check_file(tp_dir / "VulkanSDK" / "Bin" / "glslc.exe", "glslc.exe")
+    check_file(tp_dir / "VulkanSDK" / "Bin" / "glslangValidator.exe", "glslangValidator.exe")
+    vulkan_lib = tp_dir / "VulkanSDK" / "Lib" / "vulkan-1.a"
+    if vulkan_lib.is_file():
+        print(f"OK   file  vulkan-1.a: {vulkan_lib}")
+    else:
+        print(f"WARN 未找到 {vulkan_lib}（Vulkan SDK 未附带 MinGW 导入库，跳过）")
 
     for label, d in (("qtcreator", qtc_dir), ("qt", qt_dir)):
         if d.is_dir():

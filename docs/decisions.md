@@ -41,5 +41,6 @@
 |---|------|------|--------------|
 | D19 | 预编译 Qt 包不含 `3rdParty\vulkan`，新增独立下载 Vulkan SDK（`${vulkan_link_prefix}/vulkanSDK_${vulkan}.7z`，来自 `njuFerret/test_msys2` 的 `deps_vulkanSDK`）并安装到 `D:\Dev\Qt\<ver>\3rdParty\vulkan`；配置新增必填字段 `vulkan` / `vulkan_link_prefix`，新增通用脚本 `utils/install_archive_dir.py`，`verify_install.py` 增加 vulkan 文件校验 | 首次运行在 `check installed toolsets` 报 `缺少 D:\Dev\Qt\6.8.6\3rdParty\vulkan`；与参考工程 `qt6_mingw_build` 的 vulkan 来源保持一致，且产物仍包含完整 `3rdParty` | 删除 Vulkan 相关 CMake 参数；依赖用户本机目录 |
 | D20 | 修复 workflow 未被 GitHub 注册：删除 `build-qtcreator` 中无 `matrix` 的 `strategy: fail-fast: false`（提交 4bd0c85） | GitHub 要求 `strategy` 必须含 `matrix`，否则整个 workflow 被静默拒绝；已用 SchemaStore `github-workflow.json` 校验通过 | 保留 strategy 并补 matrix |
+| D21 | **修正 D19**：Vulkan SDK 安装目录改为 `D:\Dev\Qt\<ver>\3rdParty\VulkanSDK`（与 `qt6_build_qtcreator.bat` 的 `VULKAN_DIR=%BUILD_DEPS_DIR%\VulkanSDK` 命名一致）；`VULKAN_DIR` 与 `verify_install.py` 同步；`Lib\vulkan-1.a` 若不存在只告警不失败（Vulkan SDK 压缩包未附带 MinGW 导入库；Qt Creator 的 CMake 未引用 Vulkan，相关 `-D` 参数仅为与 bat 保持一致） | 第二次运行（run #2）仍失败于 `3rdParty\vulkan\Lib\vulkan-1.a` 检查，用户指出目录应为 `3rdParty\VulkanSDK` | 保持 `3rdParty\vulkan` 目录名 |
 
 
