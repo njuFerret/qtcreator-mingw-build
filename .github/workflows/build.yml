@@ -145,8 +145,6 @@ jobs:
       - check-versions
       - precheck
     if: needs.precheck.outputs.skip != 'true'
-    strategy:
-      fail-fast: false
     env:
       INSTALL_PREFIX: ${{ needs.versions_config.outputs.install-prefix }}
       QT_VER: ${{ needs.versions_config.outputs.qt }}
