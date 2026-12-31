@@ -159,6 +159,8 @@ jobs:
       LIBCLANG_URL: ${{ needs.versions_config.outputs.libclang-url }}
       MINGW_URL: ${{ needs.versions_config.outputs.mingw-url }}
       VULKAN_URL: ${{ needs.versions_config.outputs.vulkan-url }}
+      # runner 的 Python 默认 stdout 编码为 cp1252，脚本打印中文会抛 UnicodeEncodeError，强制 UTF-8
+      PYTHONUTF8: "1"
 
     steps:
       - name: check out

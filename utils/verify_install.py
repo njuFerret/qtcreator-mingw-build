@@ -10,6 +10,12 @@ import argparse
 import pathlib
 import sys
 
+# Windows runner 的 Python 默认 stdout 编码为 cp1252，打印中文描述会抛 UnicodeEncodeError；
+# 统一改为 UTF-8（errors="replace" 兜底），不依赖外部 PYTHONUTF8/PYTHONIOENCODING。
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+
 
 def dir_stats(path):
     files = 0
