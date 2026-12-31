@@ -41,6 +41,7 @@ jobs:
       qtcreator-version: ${{ steps.cfg.outputs.qtcreator-version }}
       release-tag: ${{ steps.cfg.outputs.release-tag }}
       asset-name: ${{ steps.cfg.outputs.asset-name }}
+      ts-asset-name: ${{ steps.cfg.outputs.ts-asset-name }}
       install-prefix: ${{ steps.cfg.outputs.install-prefix }}
       qt-install-dir: ${{ steps.cfg.outputs.qt-install-dir }}
       qtcreator-install-dir: ${{ steps.cfg.outputs.qtcreator-install-dir }}
@@ -84,6 +85,7 @@ jobs:
           echo "qtcreator-version=${{ needs.versions_config.outputs.qtcreator-version }}"
           echo "release-tag=${{ needs.versions_config.outputs.release-tag }}"
           echo "asset-name=${{ needs.versions_config.outputs.asset-name }}"
+          echo "ts-asset-name=${{ needs.versions_config.outputs.ts-asset-name }}"
           echo "install-prefix=${{ needs.versions_config.outputs.install-prefix }}"
           echo "qt-url=${{ needs.versions_config.outputs.qt-url }}"
           echo "libclang-url=${{ needs.versions_config.outputs.libclang-url }}"
@@ -126,6 +128,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.versions_config.outputs.release-tag }}
           ASSET: ${{ needs.versions_config.outputs.asset-name }}
+          TS_ASSET: ${{ needs.versions_config.outputs.ts-asset-name }}
           FORCE: ${{ inputs.force }}
         run: |
           if [ "$FORCE" = "true" ]; then
@@ -134,11 +137,11 @@ jobs:
             exit 0
           fi
           assets=$(gh release view "$TAG" --repo "${{ github.repository }}" --json assets --jq '.assets[].name' 2>/dev/null || true)
-          if echo "$assets" | grep -qxF "$ASSET"; then
-            echo "release asset $ASSET already exists, skip build"
+          if echo "$assets" | grep -qxF "$ASSET" && echo "$assets" | grep -qxF "$TS_ASSET"; then
+            echo "release assets $ASSET and $TS_ASSET already exist, skip build"
             echo "skip=true" >> "$GITHUB_OUTPUT"
           else
-            echo "release asset $ASSET not found, will build"
+            echo "release assets $ASSET and/or $TS_ASSET not found, will build"
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
 
@@ -155,6 +158,8 @@ jobs:
       QT_VER: ${{ needs.versions_config.outputs.qt }}
       QTCREATOR_REF: ${{ needs.versions_config.outputs.qtcreator-ref }}
       ASSET_NAME: ${{ needs.versions_config.outputs.asset-name }}
+      TS_ASSET_NAME: ${{ needs.versions_config.outputs.ts-asset-name }}
+      QTCREATOR_VERSION: ${{ needs.versions_config.outputs.qtcreator-version }}
       QT_URL: ${{ needs.versions_config.outputs.qt-url }}
       LIBCLANG_URL: ${{ needs.versions_config.outputs.libclang-url }}
       MINGW_URL: ${{ needs.versions_config.outputs.mingw-url }}
@@ -287,6 +292,19 @@ jobs:
             -S"%QTCREATOR_SRC%" -B"%BUILD_DIR%"
           if errorlevel 1 exit /b 1
 
+          echo --------------------------- generate translation ts %TS_ASSET_NAME% --------------------------------
+          cmake --build "%BUILD_DIR%" --target ts_untranslated
+          if errorlevel 1 exit /b 1
+          cd /d "%QTCREATOR_SRC%\share\qtcreator\translations"
+          "%QT_INSTALL_DIR%\bin\lupdate.exe" -locations relative -no-ui-lines "@%BUILD_DIR%\share\qtcreator\translations\lupdate-args.lst" -ts "%GITHUB_WORKSPACE%\%TS_ASSET_NAME%"
+          if errorlevel 1 (
+            echo lupdate direct failed, fallback to copy qtcreator_untranslated.ts
+            copy /y "%QTCREATOR_SRC%\share\qtcreator\translations\qtcreator_untranslated.ts" "%GITHUB_WORKSPACE%\%TS_ASSET_NAME%"
+            if errorlevel 1 exit /b 1
+          )
+          if not exist "%GITHUB_WORKSPACE%\%TS_ASSET_NAME%" exit /b 1
+          dir "%GITHUB_WORKSPACE%\%TS_ASSET_NAME%"
+
           echo --------------------------- build Qt Creator --------------------------------
           cmake --build "%BUILD_DIR%" --parallel
           if errorlevel 1 exit /b 1
@@ -307,6 +325,10 @@ jobs:
             --qtcreator-dir "%INSTALL_PREFIX%\Qt\%QT_VER%\qtcreator" ^
             --thirdparty-dir "%INSTALL_PREFIX%\Qt\%QT_VER%\3rdParty"
           if errorlevel 1 exit /b 1
+          if not exist "%GITHUB_WORKSPACE%\%TS_ASSET_NAME%" (
+            echo ::error::缺少翻译模板 %GITHUB_WORKSPACE%\%TS_ASSET_NAME%
+            exit /b 1
+          )
 
       - name: package
         shell: cmd
@@ -322,7 +344,9 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           name: 'zipped-qtcreator'
-          path: ./${{ needs.versions_config.outputs.asset-name }}
+          path: |
+            ./${{ needs.versions_config.outputs.asset-name }}
+            ./${{ needs.versions_config.outputs.ts-asset-name }}
 
   release:
     permissions:
@@ -345,7 +369,9 @@ jobs:
         id: upload_to_release
         uses: softprops/action-gh-release@v3.1.1
         with:
-          files: "*.7z"
+          files: |
+            *.7z
+            *.ts
           tag_name: ${{ needs.versions_config.outputs.release-tag }}
           # 必须显式指定 target_commitish，否则新建 tag 会被 GitHub 创建在默认分支(main)的 HEAD 上，
           # 而不是本次触发构建的提交
@@ -360,6 +386,7 @@ jobs:
             - LLVM/libclang: ${{ needs.versions_config.outputs.llvm }}
             - OpenSSL: ${{ needs.versions_config.outputs.openssl }}
             - Vulkan SDK: ${{ needs.versions_config.outputs.vulkan }}
+            - 翻译模板: ${{ needs.versions_config.outputs.ts-asset-name }}
             - 配置: ${{ needs.versions_config.outputs.config-key }}
             - 安装布局: 解压到 `${{ needs.versions_config.outputs.install-prefix }}\Qt`，得到 `${{ needs.versions_config.outputs.qt }}\qt`、`${{ needs.versions_config.outputs.qt }}\3rdParty`、`${{ needs.versions_config.outputs.qt }}\qtcreator`
             - Build date: ${{ needs.versions_config.outputs.build-date }}

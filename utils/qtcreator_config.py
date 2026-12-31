@@ -9,7 +9,7 @@
 
 输出（stdout，每行 ``key=value``，供 workflow 写入 ``$GITHUB_OUTPUT``）：
   config-key / qt / mingw / llvm / openssl / vulkan / qtcreator-ref / qtcreator-version
-  release-tag / asset-name / install-prefix / qt-install-dir / qtcreator-install-dir
+  release-tag / asset-name / ts-asset-name / install-prefix / qt-install-dir / qtcreator-install-dir
   qt-url / libclang-url / mingw-url / vulkan-url
 """
 import argparse
@@ -194,6 +194,7 @@ def main():
         "qtcreator-version": version,
         "release-tag": f"qtc-{version}",
         "asset-name": f"{qt}_llvm-{llvm}_{mingw}_openssl-{openssl}_qtc_{version}.7z",
+        "ts-asset-name": f"qtcreator_en_{version}.ts",
         "install-prefix": prefix,
         "qt-install-dir": f"{qt_root}\\qt",
         "qtcreator-install-dir": f"{qt_root}\\qtcreator",

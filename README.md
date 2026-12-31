@@ -76,21 +76,23 @@ git push origin qtc-20.0.1
 
 1. **versions_config**（ubuntu）：`utils/qtcreator_config.py` 解析配置与触发参数，输出全部构建变量。
 2. **check-versions**（ubuntu）：打印配置，并对 MinGW / libclang / Qt 三个下载 URL 做 HTTP 200 预检。
-3. **precheck**（ubuntu）：`gh release view qtc-<ver>` 检查目标资产是否已存在，存在则跳过后续 job。
+3. **precheck**（ubuntu）：`gh release view qtc-<ver>` 检查目标资产（`.7z` 与 `qtcreator_en_<ver>.ts`）是否都已存在，均存在则跳过后续 job。
 4. **build-qtcreator**（windows-2022）：
    - 下载并解压 MinGW → `D:\Dev\MinGW`，libclang → `D:\Dev\libclang`，Qt → `D:\Dev\Qt\<ver>`（含 `3rdParty\openssl`），Vulkan SDK → `D:\Dev\Qt\<ver>\3rdParty\VulkanSDK`；
    - `git clone --depth 1 --branch <ref>` 拉取 `qt-creator`（非 tag/分支时回退为 `git fetch origin <ref>`）；
    - 构建参数沿用 `E:\bb\qt6_build_qtcreator.bat`：`-G Ninja`、Release、`CMAKE_INSTALL_PREFIX=D:\Dev\Qt\<ver>\qtcreator`、Vulkan 四项取 `3rdParty\VulkanSDK`、`WITH_DOCS=ON`、`BUILD_DEVELOPER_DOCS=OFF`、`BUILD_DOCS_BY_DEFAULT=OFF`、`BUILD_EXECUTABLE_CMDBRIDGE=OFF`；
+   - **配置完成后、开始编译前**：`cmake --build --target ts_untranslated` 生成 lupdate 响应文件与翻译用生成头文件，再用 `lupdate` 以 `-ts qtcreator_en_<ver>.ts` 生成英文翻译模板（`language="en"`，包含全部源字符串），产物放在工作区根目录；直接调用失败时回退复制 `qtcreator_untranslated.ts`；
    - `cmake --build --parallel` → `--target ts_zh_CN` → `cmake --install --strip`；
-   - 校验安装产物存在性；
-   - 打包并上传 artifact。
-5. **release**（ubuntu）：下载 artifact，发布到 release `qtc-<ver>`。
+   - 校验安装产物与翻译模板存在性；
+   - 打包并上传 artifact（`.7z` 与 `.ts`）。
+5. **release**（ubuntu）：下载 artifact，将 `.7z` 与 `qtcreator_en_<ver>.ts` 一并发布到 release `qtc-<ver>`。
 
 ## 产物
 
 - 资产名：`<qt>_llvm-<llvm>_<mingw>_openssl-<openssl>_qtc_<qtcreator_ver>.7z`，例如
   `6.8.4_llvm-19.1.5_MinGW-x86_64-13.1.0-release-posix-seh-ucrt-rt_v11-rev1_fix2_openssl-3.6.3_qtc_20.0.1.7z`
-- 压缩内容：`D:\Dev\Qt\<ver>` 整体（`qt`、`3rdParty`（含 openssl）、`qtcreator`），压缩包内顶层为 `<ver>\...`（**不含父目录 `Qt`**）
+- 翻译模板：`qtcreator_en_<qtcreator_ver>.ts`，例如 `qtcreator_en_21.0.1.ts`（lupdate 生成的英文源字符串模板，随 release 一同发布）
+- 压缩内容：`D:\Dev\Qt\<ver>` 整体（`qt`、`3rdParty`（含 openssl / VulkanSDK）、`qtcreator`），压缩包内顶层为 `<ver>\...`（**不含父目录 `Qt`**）
 - 7z 参数：`-t7z -mx=9 -m0=LZMA2 -md=256m -mfb=64 -ms=4g -mmt=<os.cpu_count()>`
 - 解压到 `D:\Dev\Qt` 即得到：
 

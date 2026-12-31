@@ -43,5 +43,11 @@
 | D20 | 修复 workflow 未被 GitHub 注册：删除 `build-qtcreator` 中无 `matrix` 的 `strategy: fail-fast: false`（提交 4bd0c85） | GitHub 要求 `strategy` 必须含 `matrix`，否则整个 workflow 被静默拒绝；已用 SchemaStore `github-workflow.json` 校验通过 | 保留 strategy 并补 matrix |
 | D21 | **修正 D19**：Vulkan SDK 安装目录改为 `D:\Dev\Qt\<ver>\3rdParty\VulkanSDK`（与 `qt6_build_qtcreator.bat` 的 `VULKAN_DIR=%BUILD_DEPS_DIR%\VulkanSDK` 命名一致）；`VULKAN_DIR` 与 `verify_install.py` 同步；`Lib\vulkan-1.a` 若不存在只告警不失败（Vulkan SDK 压缩包未附带 MinGW 导入库；Qt Creator 的 CMake 未引用 Vulkan，相关 `-D` 参数仅为与 bat 保持一致） | 第二次运行（run #2）仍失败于 `3rdParty\vulkan\Lib\vulkan-1.a` 检查，用户指出目录应为 `3rdParty\VulkanSDK` | 保持 `3rdParty\vulkan` 目录名 |
 
+## 2026-12-31 · 翻译模板发布
+
+| # | 决策 | 理由 | 被否决的备选 |
+|---|------|------|--------------|
+| D22 | 在 CMake 配置完成后、全量编译前生成 Qt Creator 英文翻译模板 `qtcreator_en_<qtcreator_ver>.ts` 并随 release 发布：先 `cmake --build --target ts_untranslated`（生成 lupdate 响应文件与 wizard/snippet 生成头文件），再 `lupdate -locations relative -no-ui-lines "@<build>/share/qtcreator/translations/lupdate-args.lst" -ts qtcreator_en_<ver>.ts`（`language="en"`，失败回退复制 `qtcreator_untranslated.ts`）；`precheck` 要求 `.7z` 与 `.ts` 同时存在才跳过；artifact 与 release 同时上传 `.7z` 与 `.ts` | 用户要求：编译环境配置完成后、开始编译前生成翻译文件包并发布到 release；qt-creator 无 `ts_en` 目标（`languages` 不含 en），`qtcreator_en.ts` 为手工维护的小文件，故以 lupdate 全量提取源字符串生成 en 模板 | 使用 `ts_all` 生成全部语言 ts；直接发布仓库内手工 `qtcreator_en.ts` |
+
 
 | D22 | 打包根目录修正：`package` 步骤改为 `cd /d "%INSTALL_PREFIX%\Qt"` 后压缩 `%QT_VER%`，压缩包内顶层由 `Qt\<ver>\...` 改为 `<ver>\...`（不含父目录 `Qt`）；release 说明与 README 同步为「解压到 `D:/Dev/Qt`」 | 用户指出应压缩 `D:/Dev/Qt/<ver>` 目录本身及其子目录，不含父目录 `Qt`，解压后直接得到 `D:/Dev/Qt/6.8.6/...` | 保持压缩 `Qt\<ver>`（解压到 `D:/Dev`） |
