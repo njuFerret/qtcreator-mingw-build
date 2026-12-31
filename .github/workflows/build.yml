@@ -1,4 +1,5 @@
 name: build Qt Creator (MinGW)
+# 触发方式：push tag qtc-<qtcreator_ver>，或手动 workflow_dispatch（详见 README.md）
 
 permissions:
   contents: write
