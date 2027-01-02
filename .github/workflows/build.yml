@@ -341,6 +341,15 @@ jobs:
         shell: cmd
         run: |
           for /f %%i in ('python -c "import os;print(os.cpu_count())"') do set MMT=%%i
+          echo --------------------------- remove build-only VulkanSDK before packaging --------------------------------
+          set "VULKAN_SDK_DIR=%INSTALL_PREFIX%\Qt\%QT_VER%\3rdParty\VulkanSDK"
+          if exist "%VULKAN_SDK_DIR%" rmdir /s /q "%VULKAN_SDK_DIR%"
+          if exist "%VULKAN_SDK_DIR%" (
+            echo ::error::删除 %VULKAN_SDK_DIR% 失败
+            exit /b 1
+          )
+          echo removed (not packaged): %VULKAN_SDK_DIR%
+          dir "%INSTALL_PREFIX%\Qt\%QT_VER%\3rdParty"
           echo --------------------------- package %QT_VER% (mmt=%MMT%) --------------------------------
           cd /d "%INSTALL_PREFIX%\Qt"
           7z a -t7z -mx=9 -m0=LZMA2 -md=256m -mfb=64 -ms=4g -mmt=%MMT% "%GITHUB_WORKSPACE%\%ASSET_NAME%" "%QT_VER%"
@@ -392,7 +401,7 @@ jobs:
             - MinGW: ${{ needs.versions_config.outputs.mingw }}
             - LLVM/libclang: ${{ needs.versions_config.outputs.llvm }}
             - OpenSSL: ${{ needs.versions_config.outputs.openssl }}
-            - Vulkan SDK: ${{ needs.versions_config.outputs.vulkan }}
+            - Vulkan SDK: ${{ needs.versions_config.outputs.vulkan }}（仅编译期依赖，不随包发布）
             - 翻译模板: ${{ needs.versions_config.outputs.ts-asset-name }}
             - 配置: ${{ needs.versions_config.outputs.config-key }}
             - 安装布局: 解压到 `${{ needs.versions_config.outputs.install-prefix }}\Qt`，得到 `${{ needs.versions_config.outputs.qt }}\qt`、`${{ needs.versions_config.outputs.qt }}\3rdParty`、`${{ needs.versions_config.outputs.qt }}\qtcreator`

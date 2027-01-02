@@ -83,7 +83,7 @@ git push origin qtc-20.0.1
 2. **check-versions**（ubuntu）：打印配置，并对 MinGW / libclang / Qt 三个下载 URL 做 HTTP 200 预检。
 3. **precheck**（ubuntu）：`gh release view qtc-<ver>` 检查目标资产（`.7z` 与 `qtcreator_en_<ver>.ts`）是否都已存在，均存在则跳过后续 job。
 4. **build-qtcreator**（windows-2022）：
-   - 下载并解压 MinGW → `D:\Dev\MinGW`，libclang → `D:\Dev\libclang`，Qt → `D:\Dev\Qt\<ver>`（含 `3rdParty\openssl`），Vulkan SDK → `D:\Dev\Qt\<ver>\3rdParty\VulkanSDK`；
+   - 下载并解压 MinGW → `D:\Dev\MinGW`，libclang → `D:\Dev\libclang`，Qt → `D:\Dev\Qt\<ver>`（含 `3rdParty\openssl`），Vulkan SDK → `D:\Dev\Qt\<ver>\3rdParty\VulkanSDK`（仅编译期依赖，打包前删除，不进入发布包）；
    - `git clone --depth 1 --branch <ref>` 拉取 `qt-creator`（非 tag/分支时回退为 `git fetch origin <ref>`）；
    - **apply patches**（`utils/apply_patches.py`）：先校验检出确实是设定 tag（`git describe --tags --exact-match` 必须等于 `QTCREATOR_REF`，否则终止）；再按顺序应用 `patches/` 下补丁，每个补丁先 `git apply --check --ignore-whitespace -p1` 再 `git apply --ignore-whitespace -p1`，随后用关键字断言校验修补结果：
      1. `fix_snippets_comment_error_encoding.patch`（**必须**）：应用或校验失败 → `::error::` 提示并终止构建；
@@ -92,8 +92,8 @@ git push origin qtc-20.0.1
    - 构建参数沿用 `E:\bb\qt6_build_qtcreator.bat`：`-G Ninja`、Release、`CMAKE_INSTALL_PREFIX=D:\Dev\Qt\<ver>\qtcreator`、Vulkan 四项取 `3rdParty\VulkanSDK`、`WITH_DOCS=ON`、`BUILD_DEVELOPER_DOCS=OFF`、`BUILD_DOCS_BY_DEFAULT=OFF`、`BUILD_EXECUTABLE_CMDBRIDGE=OFF`；
    - **配置完成后、开始编译前**：`cmake --build --target ts_untranslated`（只处理 `untranslated` 这一项，即生成全部源字符串、无译文的模板 `qtcreator_untranslated.ts`，同时产出 lupdate 响应文件与翻译用生成头文件），再用 `lupdate` 以 `-ts qtcreator_en_<ver>.ts` 生成同内容的英文模板（全部源字符串、无译文），产物放在工作区根目录；直接调用失败时回退复制 `qtcreator_untranslated.ts`；不触碰 cs/da/de/fr/hr/ja/pl/ru/sl/sv/uk/zh_CN/zh_TW 等语言文件；
    - `cmake --build --parallel` → `--target ts_zh_CN` → `cmake --install --strip`；
-   - 校验安装产物与翻译模板存在性；
-   - 打包并上传 artifact（`.7z` 与 `.ts`）。
+   - 校验安装产物与翻译模板存在性（`verify_install.py` 仍校验 `3rdParty\VulkanSDK` 以确认编译环境完整）；
+   - **打包前删除 `D:\Dev\Qt\<ver>\3rdParty\VulkanSDK`**（VulkanSDK 只是编译期依赖，不随包发布；删除失败则报错终止），随后打包并上传 artifact（`.7z` 与 `.ts`）。
 5. **release**（ubuntu）：下载 artifact，将 `.7z` 与 `qtcreator_en_<ver>.ts` 一并发布到 release `qtc-<ver>`。
 
 ## 源码修补（`patches/`）
@@ -114,14 +114,14 @@ git push origin qtc-20.0.1
 - 资产名：`<qt>_llvm-<llvm>_<mingw>_openssl-<openssl>_qtc_<qtcreator_ver>.7z`，例如
   `6.8.4_llvm-19.1.5_MinGW-x86_64-13.1.0-release-posix-seh-ucrt-rt_v11-rev1_fix2_openssl-3.6.3_qtc_20.0.1.7z`
 - 翻译模板：`qtcreator_en_<qtcreator_ver>.ts`，例如 `qtcreator_en_21.0.1.ts`（lupdate 生成的英文源字符串模板，随 release 一同发布）
-- 压缩内容：`D:\Dev\Qt\<ver>` 整体（`qt`、`3rdParty`（含 openssl / VulkanSDK）、`qtcreator`），压缩包内顶层为 `<ver>\...`（**不含父目录 `Qt`**）
+- 压缩内容：`D:\Dev\Qt\<ver>` 整体（`qt`、`3rdParty`（含 openssl；**不含**编译期依赖 `VulkanSDK`）、`qtcreator`），压缩包内顶层为 `<ver>\...`（**不含父目录 `Qt`**）
 - 7z 参数：`-t7z -mx=9 -m0=LZMA2 -md=256m -mfb=64 -ms=4g -mmt=<os.cpu_count()>`
 - 解压到 `D:\Dev\Qt` 即得到：
 
 ```
 D:\Dev\Qt\6.8.4\
 ├─ qt\          # Qt 安装目录（D:\Dev\Qt\<ver>\qt）
-├─ 3rdParty\    # openssl / vulkan 等第三方依赖
+├─ 3rdParty\    # openssl 等第三方依赖（VulkanSDK 为编译期依赖，打包前已删除）
 └─ qtcreator\   # Qt Creator 安装目录（D:\Dev\Qt\<ver>\qtcreator）
 ```
 
