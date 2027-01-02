@@ -1,0 +1,10 @@
+diff --git "a/share/qtcreator/translations/CMakeLists.txt" "b/share/qtcreator/translations/CMakeLists.txt"
+index d6c8dbee505..c7b8150e83a 100644
+--- "a/share/qtcreator/translations/CMakeLists.txt"
++++ "b/share/qtcreator/translations/CMakeLists.txt"
+@@ -1,4 +1,4 @@
+-set(languages cs da de fr hr ja pl ru sl sv uk zh_CN zh_TW)
++set(languages zh_CN)
+ set(bad_languages hu) # Fix these before including them in languages!
+ 
+ find_package(Python3 COMPONENTS Interpreter)

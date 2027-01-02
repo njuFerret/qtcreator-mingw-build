@@ -51,3 +51,9 @@
 
 
 | D23 | 打包根目录修正：`package` 步骤改为 `cd /d "%INSTALL_PREFIX%\Qt"` 后压缩 `%QT_VER%`，压缩包内顶层由 `Qt\<ver>\...` 改为 `<ver>\...`（不含父目录 `Qt`）；release 说明与 README 同步为「解压到 `D:/Dev/Qt`」 | 用户指出应压缩 `D:/Dev/Qt/<ver>` 目录本身及其子目录，不含父目录 `Qt`，解压后直接得到 `D:/Dev/Qt/6.8.6/...` | 保持压缩 `Qt\<ver>`（解压到 `D:/Dev`） |
+
+## 2027-01-02 · 编译前应用 __fix__ 补丁
+
+| # | 决策 | 理由 | 被否决的备选 |
+|---|------|------|--------------|
+| D24 | 编译前对 qt-creator 源码应用 `__fix__` 中的两个补丁：补丁原样复制到本仓库 `patches/`（保持原文件名、逐字节一致）；新增 `utils/apply_patches.py`，在 `clone qt-creator` 之后、CMake 配置之前作为独立步骤 `apply patches` 运行：先校验检出确实是设定 tag（`git describe --tags --exact-match` == `QTCREATOR_REF`，否则 `::error::` 终止），再按顺序 `git apply --check --ignore-whitespace -p1` → `git apply --ignore-whitespace -p1` → 关键字断言校验。顺序与失败策略：① `fix_snippets_comment_error_encoding.patch` 必须，应用/校验失败 `::error::` 终止构建；② `fix_language_unused.patch` 可选，应用/校验失败 `::warning::` 不终止继续编译。`__fix__` 中 `translations/qtcreator_zh_CN_21.0.1.ts`、`share/`（风格/模板）、删除内置风格文件、`patch.exe`/`msys-2.0.dll` 均不处理；现有翻译模板（`ts_untranslated` → `qtcreator_en_<ver>.ts`）与发布逻辑不变 | 用户要求参考 `__fix__` 在 action 中先修补再编译，两个 patch 必须修补，语言文件与风格模板不用管；Q3 选 A 并要求「须检出到设定版本的 tag 后进行补丁操作、补丁操作需要验证是否正确修补」；Q4 规定先 snippets（失败终止）、后 language（失败继续）；Q1/Q2/Q5/Q6 按推荐 | 用 `__fix__` 的 `patch.exe` + `msys-2.0.dll`（需带入二进制，且 fix.bat 出错不中止）；补丁内联进 workflow；运行时从外部 URL 下载补丁；snippets 失败仅告警；language 失败也终止；不校验 tag、不校验修补结果 |

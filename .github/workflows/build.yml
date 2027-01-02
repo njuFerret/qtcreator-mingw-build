@@ -259,6 +259,13 @@ jobs:
           git -C "%SRC%" log -1 --oneline
           git -C "%SRC%" describe --tags --always
 
+      - name: apply patches
+        shell: cmd
+        run: |
+          set "QTCREATOR_SRC=%RUNNER_TEMP%\qt-creator-src"
+          python utils\apply_patches.py --src "%QTCREATOR_SRC%" --patches "%GITHUB_WORKSPACE%\patches" --ref "%QTCREATOR_REF%"
+          if errorlevel 1 exit /b 1
+
       - name: Config & build & install Qt Creator
         shell: cmd
         run: |

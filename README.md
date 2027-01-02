@@ -11,9 +11,14 @@
 ```
 qtcreator-mingw-build/
 ├─ qtcreator_configs.json          # 唯一的配置入口（JSONC，支持 // 与 /* */ 注释）
+├─ patches/                        # 编译前对 qt-creator 源码应用的补丁（与上游 __fix__ 逐字节一致）
+│  ├─ fix_snippets_comment_error_encoding.patch   # 必须：snippets 中文编码 toLatin1 -> toUtf8
+│  └─ fix_language_unused.patch                   # 可选：翻译语言列表收窄为仅 zh_CN
 ├─ utils/
 │  ├─ qtcreator_config.py          # 解析配置 + 按触发方式解析版本/URL，输出 key=value
 │  ├─ install_qt_archive.py        # 解压预编译 Qt 并安装到 <install_prefix>\Qt\<ver>
+│  ├─ install_archive_dir.py       # 通用压缩包安装（按 marker 定位目录，用于 VulkanSDK）
+│  ├─ apply_patches.py             # 校验 tag 检出 + 应用补丁 + 断言校验修补结果
 │  └─ verify_install.py            # 产物存在性/数量校验（不运行 GUI 程序）
 ├─ .github/workflows/build.yml     # CI 主流程
 └─ docs/decisions.md               # 需求盘问决策记录
@@ -80,12 +85,29 @@ git push origin qtc-20.0.1
 4. **build-qtcreator**（windows-2022）：
    - 下载并解压 MinGW → `D:\Dev\MinGW`，libclang → `D:\Dev\libclang`，Qt → `D:\Dev\Qt\<ver>`（含 `3rdParty\openssl`），Vulkan SDK → `D:\Dev\Qt\<ver>\3rdParty\VulkanSDK`；
    - `git clone --depth 1 --branch <ref>` 拉取 `qt-creator`（非 tag/分支时回退为 `git fetch origin <ref>`）；
+   - **apply patches**（`utils/apply_patches.py`）：先校验检出确实是设定 tag（`git describe --tags --exact-match` 必须等于 `QTCREATOR_REF`，否则终止）；再按顺序应用 `patches/` 下补丁，每个补丁先 `git apply --check --ignore-whitespace -p1` 再 `git apply --ignore-whitespace -p1`，随后用关键字断言校验修补结果：
+     1. `fix_snippets_comment_error_encoding.patch`（**必须**）：应用或校验失败 → `::error::` 提示并终止构建；
+     2. `fix_language_unused.patch`（**可选**）：应用或校验失败 → `::warning::` 提示，不终止，继续编译；
+     补丁见 `patches/` 与下文「源码修补」；`__fix__` 中的 `translations/qtcreator_zh_CN_21.0.1.ts` 与 `share/`（风格/模板）**不处理**；
    - 构建参数沿用 `E:\bb\qt6_build_qtcreator.bat`：`-G Ninja`、Release、`CMAKE_INSTALL_PREFIX=D:\Dev\Qt\<ver>\qtcreator`、Vulkan 四项取 `3rdParty\VulkanSDK`、`WITH_DOCS=ON`、`BUILD_DEVELOPER_DOCS=OFF`、`BUILD_DOCS_BY_DEFAULT=OFF`、`BUILD_EXECUTABLE_CMDBRIDGE=OFF`；
    - **配置完成后、开始编译前**：`cmake --build --target ts_untranslated`（只处理 `untranslated` 这一项，即生成全部源字符串、无译文的模板 `qtcreator_untranslated.ts`，同时产出 lupdate 响应文件与翻译用生成头文件），再用 `lupdate` 以 `-ts qtcreator_en_<ver>.ts` 生成同内容的英文模板（全部源字符串、无译文），产物放在工作区根目录；直接调用失败时回退复制 `qtcreator_untranslated.ts`；不触碰 cs/da/de/fr/hr/ja/pl/ru/sl/sv/uk/zh_CN/zh_TW 等语言文件；
    - `cmake --build --parallel` → `--target ts_zh_CN` → `cmake --install --strip`；
    - 校验安装产物与翻译模板存在性；
    - 打包并上传 artifact（`.7z` 与 `.ts`）。
 5. **release**（ubuntu）：下载 artifact，将 `.7z` 与 `qtcreator_en_<ver>.ts` 一并发布到 release `qtc-<ver>`。
+
+## 源码修补（`patches/`）
+
+补丁取自上游 `__fix__` 目录（逐字节复制），在 clone 到设定 tag 之后、CMake 配置之前应用：
+
+| 补丁 | 作用 | 失败策略 | 校验断言 |
+|------|------|----------|----------|
+| `fix_snippets_comment_error_encoding.patch` | `src/plugins/texteditor/snippets/snippetscollection.cpp`：snippets 注释中文乱码，`toLatin1()` → `toUtf8()`（2 处） | **必须**：失败 `::error::` 终止构建 | 文件含 `atts.value(kComplement).toString().toUtf8()`、`atts.value(kId).toString().toUtf8()`，且不再含对应的 `toLatin1()` |
+| `fix_language_unused.patch` | `share/qtcreator/translations/CMakeLists.txt`：`languages` 由 13 种语言收窄为仅 `zh_CN` | **可选**：失败 `::warning::`，继续编译 | 文件含 `set(languages zh_CN)`，且不再含 `zh_TW` |
+
+- 应用 `fix_language_unused.patch` 后 `QM_LANGUAGES` 变为 `zh_CN en`，全量构建只生成/安装 `qtcreator_zh_CN.qm` 与 `qtcreator_en.qm`；`ts_untranslated` / `ts_zh_CN` 目标不受影响。
+- `__fix__` 中其它内容**不处理**：`translations/qtcreator_zh_CN_21.0.1.ts`（复制为 `qtcreator_zh_CN.ts`）、`share/`（`styles/monokai.mod.xml` 与模板文件）、删除内置风格文件、`patch.exe`/`msys-2.0.dll`。
+- 补丁应用失败（如未来上游改版导致上下文变化）时不会自动跳过必须补丁：由 `apply_patches.py` 输出 `::error::` 并让 job 失败，需人工更新 `patches/`。
 
 ## 产物
 
@@ -113,6 +135,8 @@ set QTCREATOR_SRC=E:\qt\gits\qt\qt-creator
 set BUILD_DIR=%TEMP%\build
 set VULKAN_DIR=%QT_ROOT%\3rdParty\VulkanSDK
 set PATH=%INSTALL_PREFIX%\MinGW\bin;%INSTALL_PREFIX%\libclang\bin;%QT_ROOT%\qt\bin;%PATH%
+
+python utils\apply_patches.py --src "%QTCREATOR_SRC%" --patches patches --ref v21.0.1
 
 cmake -G Ninja -Wno-dev -Wno-deprecated -DCMAKE_BUILD_TYPE=Release ^
   -DCMAKE_CXX_FLAGS="-Wno-dangling-reference -Wno-unknown-pragmas -Wno-missing-field-initializers -Wno-deprecated-declarations -Wno-deprecated-enum-enum-conversion " ^
